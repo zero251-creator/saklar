@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kontrol IoT Firebase (Auth)</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      background-color: #121212;
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      margin: 0;
+    }
+    .card {
+      background: #1e1e1e;
+      padding: 28px;
+      border-radius: 12px;
+      border: 1px solid #333;
+      text-align: center;
+      width: 300px;
+    }
+    input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 10px 12px;
+      margin-top: 10px;
+      border-radius: 8px;
+      border: 1px solid #444;
+      background: #141414;
+      color: #fff;
+      font-size: 14px;
+    }
+    button {
+      width: 100%;
+      padding: 13px;
+      font-size: 15px;
+      font-weight: bold;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      margin-top: 14px;
+      transition: 0.2s;
+    }
+    .btn-primary { background-color: #c62828; color: #fff; }
+    .btn-on { background-color: #d32f2f; color: #fff; }
+    .btn-off { background-color: #424242; color: #e0e0e0; }
+    .btn-logout {
+      background: transparent;
+      border: 1px solid #555;
+      color: #bbb;
+      padding: 8px;
+      font-size: 13px;
+      margin-top: 20px;
+    }
+    .error { color: #ff6b6b; font-size: 13px; margin-top: 10px; min-height: 18px; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+
+  <!-- PANEL LOGIN -->
+  <div id="loginBox" class="card">
+    <h2>Login Kontrol IoT</h2>
+    <input type="email" id="emailInput" placeholder="Email akun Firebase" autocomplete="username">
+    <input type="password" id="passwordInput" placeholder="Password" autocomplete="current-password">
+    <button class="btn-primary" onclick="loginUser()">MASUK</button>
+    <p id="loginError" class="error"></p>
+  </div>
+
+  <!-- PANEL KONTROL -->
+  <div id="controlBox" class="card hidden">
+    <h2>Kontrol Lampu</h2>
+    <p id="statusText">Memuat status...</p>
+    <button id="toggleBtn" class="btn-off" onclick="ubahStatus()">TUNGGU...</button>
+    <button class="btn-logout" onclick="logoutUser()">Keluar</button>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+    import { getDatabase, ref, onValue, set } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+    // GANTI BLOK INI DENGAN MILIK ANDA DARI FIREBASE PROJECT SETTINGS
+    const firebaseConfig = {
+  apiKey: "AIzaSyD0p3PcSwLC_hxIOyYCrEWfEcMKpw3t0JY",
+  authDomain: "neww-proje.firebaseapp.com",
+  databaseURL: "https://neww-proje-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "neww-proje",
+  storageBucket: "neww-proje.firebasestorage.app",
+  messagingSenderId: "374439028892",
+  appId: "1:374439028892:web:506a36f24efe79826f6559",
+  measurementId: "G-JNN3LB2YKE"
+};
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getDatabase(app);
+    const lampuRef = ref(db, "lampu");
+
+    const loginBox = document.getElementById("loginBox");
+    const controlBox = document.getElementById("controlBox");
+    const loginError = document.getElementById("loginError");
+    const btn = document.getElementById("toggleBtn");
+    const statusText = document.getElementById("statusText");
+
+    let statusSaatIni = false;
+    let unsubscribeDB = null;
+
+    window.loginUser = async function() {
+      loginError.innerText = "";
+      const email = document.getElementById("emailInput").value.trim();
+      const pass = document.getElementById("passwordInput").value;
+      try {
+        await signInWithEmailAndPassword(auth, email, pass);
+      } catch (err) {
+        loginError.innerText = "Login gagal: periksa email & password.";
+      }
+    };
+
+    window.logoutUser = async function() {
+      if (unsubscribeDB) {
+        unsubscribeDB();
+        unsubscribeDB = null;
+      }
+      await signOut(auth);
+    };
+
+    onAuthStateChanged(auth, (user) => {
+      if (user) {
+        loginBox.classList.add("hidden");
+        controlBox.classList.remove("hidden");
+
+        // Mulai dengarkan perubahan /lampu setelah login berhasil
+        unsubscribeDB = onValue(lampuRef, (snapshot) => {
+          statusSaatIni = Boolean(snapshot.val());
+          if (statusSaatIni) {
+            statusText.innerText = "Status: MENYALA";
+            btn.innerText = "MATIKAN";
+            btn.className = "btn-on";
+          } else {
+            statusText.innerText = "Status: MATI";
+            btn.innerText = "NYALAKAN";
+            btn.className = "btn-off";
+          }
+        }, (err) => {
+          statusText.innerText = "Akses ditolak: cek Rules Firebase.";
+        });
+      } else {
+        controlBox.classList.add("hidden");
+        loginBox.classList.remove("hidden");
+      }
+    });
+
+    window.ubahStatus = function() {
+      set(lampuRef, !statusSaatIni);
+    };
+  </script>
+</body>
+</html>
